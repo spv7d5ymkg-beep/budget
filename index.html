@@ -75,6 +75,27 @@
   .save{margin-top:6px;height:52px;border:0;border-radius:14px;background:var(--ink);color:var(--bg);font-size:17px;font-weight:700;width:100%}
   .save:disabled{opacity:.25}
 
+  .assets{margin:2px 0 12px}
+  .assets .tot{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
+  .assets .tot b{font-size:30px;font-weight:700;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+  .assets .tot span{color:var(--muted);font-size:13px}
+  .assets .tot .up{color:var(--ink)}
+  .chart{display:block;width:100%;height:auto;margin:8px 0 6px}
+  .chart text{fill:var(--muted);font-size:10px;font-family:inherit}
+  .legend{display:grid;grid-template-columns:1fr 1fr;grid-auto-flow:column;grid-template-rows:auto auto;gap:4px 14px;font-size:13px;color:var(--muted)}
+  .legend span{display:flex;align-items:center;gap:6px;min-width:0}
+  .legend b{margin-left:auto;color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+  .dot{width:9px;height:9px;border-radius:3px;flex:none}
+  .grp{margin-bottom:8px}
+  .gh{display:flex;align-items:center;gap:10px;width:100%;border:1px solid var(--line);background:var(--card);border-radius:14px;
+    padding:12px;font-size:15px;font-weight:600;text-align:left}
+  .gh .n{flex:1;min-width:0}
+  .gh .m{font-variant-numeric:tabular-nums}
+  .gh .chev{color:var(--muted);transition:transform .15s;width:10px;text-align:center}
+  .gh.open{border-radius:14px 14px 0 0}
+  .gh.open .chev{transform:rotate(90deg)}
+  .gb .acct{border-radius:0 0 14px 14px;border-top:0;margin:0}
+  .gb .add{display:block;margin-left:auto;padding:8px 2px 4px}
   .acct{list-style:none;margin:0 0 14px;padding:0;background:var(--card);border-radius:14px;border:1px solid var(--line)}
   .acct li{display:flex;align-items:center;gap:10px;padding:11px 12px;border-top:1px solid var(--line);font-size:15px}
   .acct li:first-child{border-top:0}
@@ -168,7 +189,7 @@ const PALETTE = ['1f3e6','1f4ee','1f4b3','1f4b5','1f4b9','1f4c8','1f30e','1f916'
                  '1f697','1f393','1f4bb','1f4f1','1f3ae','1f3e0','1f6df','1f9e7','1f487','1f4da','1f436','1f331'];
 
 const S = { tab:'spend', amount:'', to:null, from:'台銀', item:'', note:'', date:'', refund:false,
-  st:null, busy:false, editing:null, lastAdded:null, sure:null, pad:true };
+  st:null, busy:false, editing:null, lastAdded:null, sure:null, pad:true, hsel:null };
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('en-US');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -250,15 +271,57 @@ function render(){
   $('save').textContent = S.busy ? '記錄中…' : S.editing ? '儲存修改' : '記下';
 }
 
-function acctsHTML(){
+// order matches the API's history.v: 日常, 錢筒, 投資, 持股
+const HORDER = ['日常', '錢筒', '投資', '持股'];
+const GCOL = { '日常':'#4f8ef7', '錢筒':'#f0b429', '投資':'#34b37f', '持股':'#a77be0' };
+let OPEN = {};
+try { OPEN = JSON.parse(localStorage.getItem('open') || '{}') || {}; } catch (_) {}
+
+function groupTotal(type){
   const st = S.st, b = st.balances || {};
-  return Object.keys(GROUPS).map(type => {
-    const names = namesOf(type);
-    let rows = '';
-    if (type === '日常') rows += `<li class="total"><span class="n">合計（隨時能用）</span><span class="m">${fmt(st.summary.daily)}</span></li>`;
-    rows += names.map(n => `<li>${ic(n)}<span class="n">${esc(short(n))}</span>` +
+  return type === '日常' ? st.summary.daily : namesOf(type).reduce((s, n) => s + (b[n] || 0), 0);
+}
+
+function chartHTML(){
+  const h = (S.st.history || []).filter(r => r && r.v);
+  if (!h.length) return '';
+  const sel = S.hsel == null || S.hsel >= h.length ? h.length - 1 : S.hsel;
+  const sum = r => r.v.reduce((a, x) => a + x, 0);
+  const max = Math.max(1, ...h.map(r => r.v.reduce((a, x) => a + Math.max(x, 0), 0)));
+  const W = 320, H = 104, n = h.length, slot = W / n, bw = Math.min(30, slot * .62);
+  let bars = '';
+  h.forEach((r, i) => {
+    const x = i * slot + (slot - bw) / 2; let y = H;
+    Object.keys(GROUPS).forEach(g => {
+      const v = r.v[HORDER.indexOf(g)] || 0;
+      const hh = Math.max(v, 0) / max * H; if (hh < .5) return;
+      y -= hh;
+      bars += `<rect x="${x.toFixed(1)}" y="${y.toFixed(1)}" width="${bw.toFixed(1)}" height="${hh.toFixed(1)}" fill="${GCOL[g]}" opacity="${i === sel ? 1 : .35}"/>`;
+    });
+    const mo = Number(r.m.slice(5));
+    bars += `<text x="${(x + bw / 2).toFixed(1)}" y="${H + 14}" text-anchor="middle">${mo === 1 || i === 0 ? r.m.slice(2, 4) + '/' : ''}${mo}月</text>`;
+    bars += `<rect data-h="${i}" x="${(i * slot).toFixed(1)}" y="0" width="${slot.toFixed(1)}" height="${H + 18}" fill="transparent"/>`;
+  });
+  const cur = h[sel], prev = h[sel - 1];
+  const diff = prev ? sum(cur) - sum(prev) : null;
+  const label = sel === h.length - 1 ? '總資產（現在）' : `總資產（${Number(cur.m.slice(5))} 月底）`;
+  return `<div class="assets"><div class="tot"><span>${label}</span>` +
+    (diff === null ? '' : `<span class="up">比上個月 ${diff >= 0 ? '+' : '−'}${fmt(Math.abs(diff))}</span>`) + `</div>
+    <div class="tot"><b>${fmt(sum(cur))}</b></div>
+    <svg class="chart" viewBox="0 0 ${W} ${H + 18}" role="img" aria-label="每月總資產">${bars}</svg>
+    <div class="legend">${Object.keys(GROUPS).map(g => `<span><i class="dot" style="background:${GCOL[g]}"></i>${GROUPS[g]}<b>${fmt(cur.v[HORDER.indexOf(g)] || 0)}</b></span>`).join('')}</div></div>`;
+}
+
+function acctsHTML(){
+  const b = S.st.balances || {};
+  return chartHTML() + Object.keys(GROUPS).map(type => {
+    const open = !!OPEN[type];
+    const rows = namesOf(type).map(n => `<li>${ic(n)}<span class="n">${esc(short(n))}</span>` +
       (type === '日常' ? '' : `<span class="m">${fmt(b[n] || 0)}</span>`) + '</li>').join('');
-    return `<div class="group"><h4>${GROUPS[type]}<button class="add" data-add="${type}">＋ 新增</button></h4><ul class="acct">${rows}</ul></div>`;
+    return `<div class="grp"><button class="gh${open ? ' open' : ''}" data-g="${type}"><i class="dot" style="background:${GCOL[type]}"></i>` +
+      `<span class="n">${GROUPS[type]}</span><span class="m">${fmt(groupTotal(type))}</span><span class="chev">›</span></button>` +
+      `<div class="gb"${open ? '' : ' hidden'}><ul class="acct">${rows || '<li><span class="n" style="color:var(--muted)">還沒有</span></li>'}</ul>` +
+      `<button class="add" data-add="${type}">＋ 新增${GROUPS[type]}</button></div></div>`;
   }).join('');
 }
 
@@ -440,6 +503,9 @@ $('pad').onclick = e => {
   render();
 };
 $('body').onclick = async e => {
+  const g = e.target.closest('[data-g]');
+  if (g){ OPEN[g.dataset.g] = !OPEN[g.dataset.g]; try { localStorage.setItem('open', JSON.stringify(OPEN)); } catch (_) {} return render(); }
+  const hb = e.target.closest('[data-h]'); if (hb){ S.hsel = Number(hb.dataset.h); return render(); }
   const a = e.target.closest('[data-add]'); if (a) return addSheet(a.dataset.add);
   const f = e.target.closest('[data-from]');
   if (f){
