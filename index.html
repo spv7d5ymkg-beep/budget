@@ -103,7 +103,11 @@
   .btns .yes:disabled{opacity:.3}
   label.in{display:block;margin-bottom:10px}
   label.in span{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
-  label.in input{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px;font-size:16px}
+  label.in input{display:block;width:100%;min-width:0;max-width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px;font-size:16px}
+  /* iOS Safari gives date/month inputs a fixed native width that ignores width:100% */
+  label.in input[type=date],label.in input[type=month]{-webkit-appearance:none;appearance:none;min-height:48px;text-align:left}
+  label.in input::-webkit-date-and-time-value{text-align:left;margin:0}
+  .sheet .box{overflow-x:hidden}
   .check{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--muted)}
   .icons{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:10px}
   .icons button{border:1.5px solid var(--line);background:var(--card);border-radius:12px;height:46px}
