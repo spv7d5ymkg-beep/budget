@@ -1,0 +1,466 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="記帳">
+<meta name="theme-color" content="#f5f4f1" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#111312" media="(prefers-color-scheme: dark)">
+<link rel="apple-touch-icon" href="icon.png">
+<title>記帳</title>
+<style>
+  :root{ --bg:#f5f4f1; --card:#ffffff; --ink:#1c1c1e; --muted:#8a8a8e; --line:#e4e2dd;
+    --warn:#b3261e; --warn-soft:#fbe7e5; --edit:#8a5a00; --edit-soft:#fff3d6; }
+  @media (prefers-color-scheme: dark){
+    :root{ --bg:#111312; --card:#1d1f1e; --ink:#f2f2f0; --muted:#8f9391; --line:#2c2f2e;
+      --warn:#ff8a80; --warn-soft:#3a1f1d; --edit:#ffc861; --edit-soft:#3a2f14; } }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  button,input{touch-action:manipulation;font:inherit;color:inherit}
+  html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overscroll-behavior:none;
+    font:16px/1.4 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif}
+  body{display:flex;flex-direction:column;max-width:480px;margin:0 auto;
+    padding:calc(6px + env(safe-area-inset-top)) 16px calc(10px + env(safe-area-inset-bottom))}
+  img.e{width:18px;height:18px;vertical-align:-3px;flex:none}
+
+  .tabs{display:grid;grid-template-columns:repeat(4,1fr);background:var(--line);border-radius:12px;padding:3px;gap:2px}
+  .tabs button{border:0;background:transparent;border-radius:9px;padding:8px 0;font-size:15px;font-weight:600;color:var(--muted)}
+  .tabs button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+  .info{display:flex;justify-content:space-between;align-items:center;height:32px;font-size:13px;color:var(--muted)}
+  .info b{color:var(--ink);font-weight:600;font-variant-numeric:tabular-nums}
+  .info button{border:0;background:transparent;color:var(--muted);font-size:14px;padding:6px 0}
+  .editing{display:flex;justify-content:space-between;background:var(--edit-soft);color:var(--edit);border-radius:10px;
+    padding:6px 10px;font-size:13px;font-weight:600}
+  .editing button{border:0;background:transparent;color:var(--edit);text-decoration:underline;font-size:13px}
+
+  .amount{font-size:44px;font-weight:700;letter-spacing:-.03em;text-align:right;font-variant-numeric:tabular-nums;line-height:1;padding:4px 2px}
+  .amount small{font-size:20px;font-weight:500;color:var(--muted);margin-right:6px;letter-spacing:0}
+  .amount.neg{color:var(--warn)}
+  .meta{display:flex;justify-content:space-between;align-items:center;min-height:28px;font-size:14px;color:var(--muted);
+    padding-bottom:4px;border-bottom:1px solid var(--line)}
+  .meta button{border:0;background:transparent;color:var(--muted);padding:4px 0;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .meta button.set{color:var(--ink);font-weight:600}
+
+  .body{flex:1;min-height:0;overflow:auto;padding:8px 0 4px}
+  .group{margin-bottom:8px}
+  .group h4{margin:0 0 4px;font-size:12px;font-weight:600;color:var(--muted);display:flex;justify-content:space-between;align-items:center}
+  .chips{display:flex;flex-wrap:wrap;gap:6px}
+  .chips.row{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}
+  .chips.row::-webkit-scrollbar{display:none}
+  .chip{display:inline-flex;align-items:center;gap:6px;border:1.5px solid var(--line);background:var(--card);border-radius:999px;
+    padding:7px 12px 7px 10px;font-size:14px;font-weight:500;white-space:nowrap;flex:none}
+  .chip.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+  .src{display:grid;grid-template-columns:repeat(5,1fr);gap:3px;background:var(--line);border-radius:12px;padding:3px;margin-bottom:8px}
+  .src button{display:flex;flex-direction:column;align-items:center;gap:2px;border:0;background:transparent;border-radius:9px;
+    padding:6px 0 5px;font-size:12px;font-weight:600;color:var(--muted);min-width:0}
+  .src button span{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;padding:0 2px}
+  .src button img.e{width:20px;height:20px}
+  .src button.on{background:var(--card);color:var(--ink);box-shadow:0 1px 2px rgba(0,0,0,.12)}
+  .field{display:flex;align-items:center;gap:10px;width:100%;border:1.5px solid var(--line);background:var(--card);border-radius:14px;
+    padding:12px;margin-bottom:8px;text-align:left;font-size:16px}
+  .field span.l{color:var(--muted);font-size:13px;width:24px}
+  .field .v{flex:1;display:flex;align-items:center;gap:8px}
+  .field .v.empty{color:var(--muted)}
+  .field::after{content:'›';color:var(--muted)}
+
+  .pad{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}
+  .pad button{height:46px;border:0;border-radius:12px;background:var(--card);font-size:22px;font-weight:600}
+  .pad button[data-k]{font-size:15px;color:var(--muted)}
+  .pad button:active{background:var(--line)}
+  .save{margin-top:6px;height:52px;border:0;border-radius:14px;background:var(--ink);color:var(--bg);font-size:17px;font-weight:700;width:100%}
+  .save:disabled{opacity:.25}
+
+  .acct{list-style:none;margin:0 0 14px;padding:0;background:var(--card);border-radius:14px;border:1px solid var(--line)}
+  .acct li{display:flex;align-items:center;gap:10px;padding:11px 12px;border-top:1px solid var(--line);font-size:15px}
+  .acct li:first-child{border-top:0}
+  .acct li .n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .acct li .m{font-variant-numeric:tabular-nums;color:var(--muted)}
+  .acct li.total{font-weight:600}
+  .acct li.total .m{color:var(--ink)}
+  .add{border:0;background:transparent;color:var(--muted);font-size:13px;font-weight:600;padding:2px 0}
+
+  .toast{position:fixed;left:16px;right:16px;top:calc(8px + env(safe-area-inset-top));max-width:448px;margin:0 auto;
+    background:var(--ink);color:var(--bg);border-radius:12px;padding:10px 10px 10px 14px;font-size:15px;display:flex;
+    justify-content:space-between;align-items:center;gap:10px;z-index:20;transform:translateY(-200%);opacity:0;transition:transform .25s,opacity .25s}
+  .toast.show{transform:none;opacity:1}
+  .toast.err{background:var(--warn);color:#fff}
+  .toast small{display:block;font-size:12px;opacity:.75}
+  .toast button{border:0;border-radius:8px;background:var(--bg);color:var(--ink);font-weight:700;padding:8px 12px;flex:none}
+
+  .sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;justify-content:center;z-index:10}
+  .sheet .box{background:var(--bg);width:100%;max-width:480px;max-height:85vh;overflow:auto;border-radius:18px 18px 0 0;
+    padding:16px 16px calc(16px + env(safe-area-inset-bottom))}
+  .sheet h3{margin:0 0 12px;font-size:15px;color:var(--muted);font-weight:600}
+  .what{font-size:28px;font-weight:700;letter-spacing:-.02em}
+  .sub{color:var(--muted);font-size:14px;margin-top:2px}
+  ul.why{list-style:none;margin:12px 0 0;padding:0}
+  ul.why li{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:8px 12px;margin-bottom:6px;font-size:14px;font-weight:600}
+  .btns{display:grid;grid-template-columns:1fr 1.4fr;gap:10px;margin-top:16px}
+  .btns button{height:52px;border:0;border-radius:14px;font-size:16px;font-weight:700}
+  .btns .no{background:var(--card)} .btns .yes{background:var(--ink);color:var(--bg)}
+  .btns .yes:disabled{opacity:.3}
+  label.in{display:block;margin-bottom:10px}
+  label.in span{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
+  label.in input{width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px;font-size:16px}
+  .check{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--muted)}
+  .icons{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:10px}
+  .icons button{border:1.5px solid var(--line);background:var(--card);border-radius:12px;height:46px}
+  .icons button.on{border-color:var(--ink);background:var(--line)}
+  .icons img{width:24px;height:24px}
+  .list{list-style:none;margin:0;padding:0}
+  .list li{display:grid;grid-template-columns:42px 1fr auto 36px;gap:8px;align-items:center;border-top:1px solid var(--line);font-size:14px}
+  .list li:first-child{border-top:0}
+  .list .row{display:contents}
+  .list .d{color:var(--muted);padding:12px 0}
+  .list .w{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .list .w i{font-style:normal;color:var(--muted)}
+  .list .a{font-weight:600;font-variant-numeric:tabular-nums}
+  .list .x{border:0;background:transparent;color:var(--muted);padding:8px;border-radius:8px}
+  .list .x.sure{background:var(--warn-soft);color:var(--warn);font-size:12px;font-weight:700}
+  .setup{margin:auto 0;text-align:center}
+  .setup p{color:var(--muted);font-size:14px}
+  [hidden]{display:none!important}
+</style>
+</head>
+<body>
+  <div class="tabs" id="tabs">
+    <button data-t="spend" class="on">花錢</button><button data-t="income">收入</button>
+    <button data-t="move">轉帳</button><button data-t="accts">帳戶</button>
+  </div>
+  <div class="info"><span id="spent">讀取中…</span><button id="btnRecent">最近</button></div>
+  <div class="editing" id="editbar" hidden><span id="edittext"></span><button id="editcancel">取消修改</button></div>
+
+  <div id="entry">
+    <div class="amount" id="amt"><small>NT$</small>0</div>
+    <div class="meta"><span id="metaLabel"></span><button id="btnMore">＋ 項目、日期</button></div>
+  </div>
+  <div class="body" id="body"></div>
+  <div id="keys">
+    <div class="pad" id="pad">
+      <button>1</button><button>2</button><button>3</button>
+      <button>4</button><button>5</button><button>6</button>
+      <button>7</button><button>8</button><button>9</button>
+      <button data-k="clr">清除</button><button>0</button><button data-k="del">⌫</button>
+    </div>
+    <button class="save" id="save" disabled>記下</button>
+  </div>
+
+  <div class="toast" id="toast"><span id="toastmsg"></span><button id="undo" hidden>復原</button></div>
+  <div class="sheet" id="sheet" hidden><div class="box" id="box"></div></div>
+
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbz12YII-VShnEW02qa24qHYxnUlbFD7-p5QKoeoI7_T9dkdkgtQxEAx_hEbFuXsIStqKw/exec';
+const TW = 'https://cdn.jsdelivr.net/gh/jdecked/twemoji@15.1.0/assets/svg/';
+const GROUPS = { '日常':'銀行與現金', '投資':'投資帳戶', '持股':'股票', '錢筒':'錢筒' };
+const KIND = { '日常':'bank', '投資':'invest', '持股':'stock', '錢筒':'jar' };
+const DEF_ICON = { '日常':'1f3e6', '投資':'1f4b9', '持股':'1f4c8', '錢筒':'1f3af', '收入':'1f4b0', '需要':'1f4e6', '想要':'1f4e6' };
+const PALETTE = ['1f3e6','1f4ee','1f4b3','1f4b5','1f4b9','1f4c8','1f30e','1f916','1f4b0','1f3af','1f381','2708',
+                 '1f697','1f393','1f4bb','1f4f1','1f3ae','1f3e0','1f6df','1f9e7','1f487','1f4da','1f436','1f331'];
+
+const S = { tab:'spend', amount:'', to:null, from:'台銀', item:'', date:'', refund:false,
+  st:null, busy:false, editing:null, lastAdded:null, sure:null };
+const $ = id => document.getElementById(id);
+const fmt = n => Math.round(n).toLocaleString('en-US');
+const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const short = n => String(n || '').replace(/^專款:/, '');
+const md = iso => iso ? iso.slice(5).replace('-', '/') : '';
+const info = n => (S.st && S.st.names.find(x => x.name === n)) || {};
+const img = cp => cp ? `<img class="e" alt="" src="${TW}${cp}.svg">` : '';
+const ic = n => { const i = info(n); return img(i.icon || DEF_ICON[i.type]); };
+const namesOf = (...t) => S.st.names.filter(n => t.includes(n.type)).map(n => n.name);
+const isDaily = n => info(n).type === '日常';
+
+// ---------- key + api ----------
+let KEY = '';
+try { KEY = localStorage.getItem('k') || ''; } catch (_) {}
+const hk = new URLSearchParams(location.hash.slice(1)).get('k');
+if (hk) { KEY = hk; try { localStorage.setItem('k', hk); } catch (_) {} }
+
+async function api(a, extra = {}){
+  const res = await fetch(API, { method: 'POST', body: JSON.stringify(Object.assign({ k: KEY, a }, extra)) });
+  const j = await res.json();
+  if (!j.ok) throw new Error(j.error || '出錯了');
+  try { localStorage.setItem('st', JSON.stringify(j.data)); } catch (_) {}
+  return j.data;
+}
+
+let tt;
+function toast(msg, o = {}){
+  $('toastmsg').innerHTML = esc(msg) + (o.note ? `<small>${esc(o.note)}</small>` : '');
+  $('undo').hidden = !o.undo;
+  $('toast').className = 'toast show' + (o.err ? ' err' : '');
+  clearTimeout(tt);
+  tt = setTimeout(() => { $('toast').className = 'toast'; S.lastAdded = null; }, o.err ? 4500 : o.undo ? 10000 : 2500);
+}
+
+// ---------- render ----------
+function render(){
+  const st = S.st; if (!st) return;
+  document.querySelectorAll('#tabs button').forEach(b => b.classList.toggle('on', b.dataset.t === S.tab));
+  $('spent').innerHTML = `${Number(st.month.split('/')[1])} 月已花 <b>${fmt(st.summary.spent)}</b>`;
+  $('editbar').hidden = !S.editing;
+  if (S.editing) $('edittext').textContent = `修改 ${md(S.editing.iso)} ${short(S.editing.to)} ${fmt(S.editing.amount)}`;
+
+  const isAcct = S.tab === 'accts';
+  $('entry').hidden = isAcct; $('keys').hidden = isAcct;
+  if (isAcct) { $('body').innerHTML = acctsHTML(); return; }
+
+  const neg = S.tab === 'spend' && S.refund;
+  $('amt').className = 'amount' + (neg ? ' neg' : '');
+  $('amt').innerHTML = `<small>NT$</small>${neg ? '−' : ''}${S.amount ? fmt(Number(S.amount)) : '0'}`;
+  const extra = [S.item, S.date === st.today ? '' : md(S.date), neg ? '退款' : ''].filter(Boolean).join('・');
+  $('btnMore').textContent = extra || '＋ 項目、日期';
+  $('btnMore').className = extra ? 'set' : '';
+  $('metaLabel').textContent = S.tab === 'spend' && S.from && !isDaily(S.from) ? '不算這個月預算' : '';
+
+  const chip = (n, on, attr) => `<button class="chip${on ? ' on' : ''}" ${attr}="${esc(n)}">${ic(n)}${esc(short(n))}</button>`;
+  const field = (label, val, attr) => `<button class="field" data-pick="${attr}"><span class="l">${label}</span>` +
+    (val ? `<span class="v">${ic(val)}${esc(short(val))}</span>` : `<span class="v empty">選擇</span>`) + '</button>';
+  let h = '';
+  if (S.tab === 'spend'){
+    const banks = namesOf('日常');
+    const other = S.from && !isDaily(S.from) ? S.from : null;
+    const sb = (n, on, label, icon) => `<button class="${on ? 'on' : ''}" data-from="${esc(n)}">${icon}<span>${esc(label)}</span></button>`;
+    h += `<div class="src">` + banks.map(n => sb(n, S.from === n, short(n), ic(n))).join('') +
+      sb('__other', !!other, other ? short(other) : '其他', other ? ic(other) : img('2795')) + '</div>';
+    h += `<div class="group"><h4>需要</h4><div class="chips">${namesOf('需要').map(n => chip(n, S.to === n, 'data-to')).join('')}</div></div>`;
+    h += `<div class="group"><h4>想要</h4><div class="chips">${namesOf('想要').map(n => chip(n, S.to === n, 'data-to')).join('')}</div></div>`;
+  } else if (S.tab === 'income'){
+    h += `<div class="group"><h4>來源</h4><div class="chips">${namesOf('收入').map(n => chip(n, S.from === n, 'data-from')).join('')}</div></div>`;
+    h += field('進到', S.to, 'to');
+  } else {
+    h += field('從', S.from, 'from') + field('到', S.to, 'to');
+  }
+  $('body').innerHTML = h;
+
+  const ready = Number(S.amount) > 0 && S.from && S.to && S.from !== S.to;
+  $('save').disabled = !ready || S.busy;
+  $('save').textContent = S.busy ? '記錄中…' : S.editing ? '儲存修改' : '記下';
+}
+
+function acctsHTML(){
+  const st = S.st, b = st.balances || {};
+  return Object.keys(GROUPS).map(type => {
+    const names = namesOf(type);
+    let rows = '';
+    if (type === '日常') rows += `<li class="total"><span class="n">合計（隨時能用）</span><span class="m">${fmt(st.summary.daily)}</span></li>`;
+    rows += names.map(n => `<li>${ic(n)}<span class="n">${esc(short(n))}</span>` +
+      (type === '日常' ? '' : `<span class="m">${fmt(b[n] || 0)}</span>`) + '</li>').join('');
+    return `<div class="group"><h4>${GROUPS[type]}<button class="add" data-add="${type}">＋ 新增</button></h4><ul class="acct">${rows}</ul></div>`;
+  }).join('');
+}
+
+// ---------- sheets ----------
+function openSheet(html){ $('box').innerHTML = html; $('sheet').hidden = false; }
+function closeSheet(){ $('sheet').hidden = true; $('box').innerHTML = ''; $('box').onclick = null; }
+$('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeSheet(); });
+
+function pickSheet(title, types, current){
+  return new Promise(res => {
+    const groups = types.map(t => { const ns = namesOf(t); return ns.length ? `<div class="group"><h4>${GROUPS[t] || t}</h4><div class="chips">` +
+      ns.map(n => `<button class="chip${current === n ? ' on' : ''}" data-p="${esc(n)}">${ic(n)}${esc(short(n))}</button>`).join('') + '</div></div>' : ''; }).join('');
+    openSheet(`<h3>${title}</h3>${groups}`);
+    $('box').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; closeSheet(); res(b.dataset.p); };
+  });
+}
+
+function moreSheet(){
+  openSheet(`<h3>項目、日期</h3>
+    <label class="in"><span>項目</span><input id="fItem" type="text" placeholder="例：腿庫飯" value="${esc(S.item)}" autocomplete="off"></label>
+    <label class="in"><span>日期</span><input id="fDate" type="date" value="${esc(S.date)}"></label>
+    ${S.tab === 'spend' ? `<label class="check"><input id="fRefund" type="checkbox" ${S.refund ? 'checked' : ''}> 退款／別人還錢（記負數）</label>` : ''}
+    <div class="btns"><button class="no" id="fNo">取消</button><button class="yes" id="fOk">好</button></div>`);
+  $('fNo').onclick = closeSheet;
+  $('fOk').onclick = () => { S.item = $('fItem').value.trim(); S.date = $('fDate').value || S.st.today;
+    if ($('fRefund')) S.refund = $('fRefund').checked; closeSheet(); render(); };
+}
+
+function recentSheet(){
+  const rows = S.st.recent.map(r => {
+    const name = isDaily(r.from) || info(r.from).type === '收入' ? `${short(r.to)}` : `${short(r.from)} → ${short(r.to)}`;
+    return `<li><span class="row" data-open="${r.row}"><span class="d">${esc(r.date)}</span>
+      <span class="w">${ic(info(r.from).type === '收入' ? r.from : r.to)} ${esc(info(r.from).type === '收入' ? r.from : name)}${r.item ? ` <i>${esc(r.item)}</i>` : ''}</span>
+      <span class="a">${fmt(r.amount)}</span></span>
+      <button class="x${S.sure === r.row ? ' sure' : ''}" data-del="${r.row}">${S.sure === r.row ? '刪除' : '✕'}</button></li>`;
+  }).join('');
+  openSheet(`<h3>最近記的（點一筆可以修改）</h3><ul class="list">${rows || '<li><span></span><span class="w"><i>還沒有紀錄</i></span></li>'}</ul>`);
+  $('box').onclick = async e => {
+    const x = e.target.closest('[data-del]');
+    if (x){
+      const row = Number(x.dataset.del);
+      if (S.sure !== row){ S.sure = row; recentSheet(); return; }
+      S.sure = null;
+      const r = S.st.recent.find(q => q.row === row);
+      try { S.st = await api('delete', { row, from: r.from, to: r.to, amount: r.amount }); toast('已刪除'); recentSheet(); render(); }
+      catch (err) { toast(err.message, { err: true }); }
+      return;
+    }
+    const o = e.target.closest('[data-open]'); if (!o) return;
+    startEdit(S.st.recent.find(q => q.row === Number(o.dataset.open))); closeSheet();
+  };
+}
+
+function addSheet(type){
+  let icon = DEF_ICON[type];
+  const draw = () => {
+    openSheet(`<h3>新增${GROUPS[type]}</h3>
+      <label class="in"><span>名稱${type === '持股' ? '（股票代號，例如 2330）' : ''}</span><input id="aName" type="text" autocomplete="off"></label>
+      <span class="sub">圖示</span>
+      <div class="icons">${PALETTE.map(c => `<button data-i="${c}" class="${c === icon ? 'on' : ''}">${img(c)}</button>`).join('')}</div>
+      ${type === '錢筒' ? `<label class="in"><span>目標金額（可留空）</span><input id="aTarget" type="number" inputmode="numeric"></label>
+        <label class="in"><span>預計用到的月份（可留空）</span><input id="aMonth" type="month"></label>` : ''}
+      <div class="btns"><button class="no" id="aNo">取消</button><button class="yes" id="aOk">新增</button></div>`);
+  };
+  draw();
+  $('box').onclick = async e => {
+    const i = e.target.closest('[data-i]');
+    if (i){ icon = i.dataset.i; document.querySelectorAll('.icons button').forEach(b => b.classList.toggle('on', b.dataset.i === icon)); return; }
+    if (e.target.id === 'aNo') return closeSheet();
+    if (e.target.id !== 'aOk') return;
+    const name = $('aName').value.trim();
+    if (!name) return toast('請輸入名稱', { err: true });
+    e.target.disabled = true; e.target.textContent = '新增中…';
+    try {
+      S.st = await api('addAccount', { acc: { name, kind: KIND[type], icon,
+        target: $('aTarget') ? $('aTarget').value : '', month: $('aMonth') ? $('aMonth').value : '' } });
+      closeSheet(); toast(`已新增：${name}`); render();
+    } catch (err) { e.target.disabled = false; e.target.textContent = '新增'; toast(err.message, { err: true }); }
+  };
+}
+
+function confirmSheet(e, why){
+  const what = S.tab === 'spend' ? `${short(e.to)} ${fmt(e.amount)}` : S.tab === 'income' ? `${e.from} +${fmt(e.amount)}` : `${fmt(e.amount)}`;
+  const sub = [S.tab === 'income' ? `進到 ${short(e.to)}` : `${short(e.from)} → ${short(e.to)}`, md(e.date), e.item].filter(Boolean).join('・');
+  openSheet(`<h3>${S.editing ? '確認修改' : '確認一下'}</h3><div class="what">${esc(what)}</div><div class="sub">${esc(sub)}</div>
+    ${why.length ? `<ul class="why">${why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
+    <div class="btns"><button class="no" id="cNo">改一下</button><button class="yes" id="cYes">確認</button></div>`);
+  return new Promise(res => { $('cNo').onclick = () => { closeSheet(); res(false); }; $('cYes').onclick = () => { closeSheet(); res(true); }; });
+}
+
+// ---------- logic ----------
+function reset(){
+  S.amount = ''; S.item = ''; S.refund = false; S.editing = null; S.date = S.st.today; S.to = null;
+  S.from = S.tab === 'spend' || S.tab === 'move' ? '台銀' : null;
+}
+function setTab(t){ if (S.editing && t !== S.tab) S.editing = null; S.tab = t; reset(); render(); }
+
+function startEdit(r){
+  const ft = info(r.from).type, tt = info(r.to).type;
+  S.tab = ft === '收入' ? 'income' : (tt === '需要' || tt === '想要') ? 'spend' : 'move';
+  S.editing = r; S.from = r.from; S.to = r.to; S.amount = String(Math.abs(r.amount));
+  S.refund = r.amount < 0; S.item = r.item || ''; S.date = r.iso || S.st.today;
+  render();
+}
+
+function entry(){ return { date: S.date, from: S.from, to: S.to, item: S.item,
+  amount: (S.tab === 'spend' && S.refund ? -1 : 1) * Number(S.amount) }; }
+
+function risks(e){
+  const why = [], a = Math.abs(e.amount), st = S.st;
+  if (a >= 1000) why.push(`金額 ${fmt(a)}，比平常大`);
+  if (S.tab === 'spend'){
+    const c = st.cats.find(c => c.name === e.to);
+    if (c && c.budget && a > c.budget) why.push(`比整個月的${c.name}預算還多`);
+    if (!isDaily(e.from)) why.push(`從「${short(e.from)}」付，不算這個月預算`);
+  }
+  if (e.amount < 0) why.push('退款（記負數）');
+  if (e.date !== st.today) why.push(`日期是 ${md(e.date)}，不是今天`);
+  if (st.recent.some(r => r.from === e.from && r.to === e.to && Number(r.amount) === e.amount && r.iso === e.date && !(S.editing && S.editing.row === r.row)))
+    why.push('今天已經記過一筆一模一樣的');
+  return why;
+}
+
+function overNote(e){
+  if (S.tab !== 'spend' || e.amount <= 0) return '';
+  const c = S.st.cats.find(c => c.name === e.to);
+  return c && c.budget && c.spent > c.budget ? `${c.name}這個月已經超過預算 ${fmt(c.spent - c.budget)}` : '';
+}
+
+async function save(){
+  if ($('save').disabled) return;
+  const e = entry(), why = risks(e);
+  if ((why.length || S.editing) && !(await confirmSheet(e, why))) return;
+  S.busy = true; render();
+  try {
+    const label = `${S.tab === 'income' ? e.from : short(e.to)} ${fmt(e.amount)}`;
+    if (S.editing){
+      const o = S.editing;
+      S.st = await api('update', { row: o.row, from: o.from, to: o.to, amount: o.amount, e });
+      toast(`已修改：${label}`, { note: overNote(e) });
+    } else {
+      S.st = await api('add', { e }); S.lastAdded = S.st.added;
+      toast(`已記：${label}`, { undo: true, note: overNote(e) });
+    }
+    reset();
+  } catch (err) { toast('沒記到：' + err.message, { err: true }); }
+  finally { S.busy = false; render(); }
+}
+
+// ---------- events ----------
+$('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) setTab(b.dataset.t); };
+$('pad').onclick = e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.k === 'del') S.amount = S.amount.slice(0, -1);
+  else if (b.dataset.k === 'clr') S.amount = '';
+  else if (S.amount.length < 6) S.amount = (S.amount + b.textContent).replace(/^0+/, '');
+  render();
+};
+$('body').onclick = async e => {
+  const a = e.target.closest('[data-add]'); if (a) return addSheet(a.dataset.add);
+  const f = e.target.closest('[data-from]');
+  if (f){
+    if (f.dataset.from === '__other'){
+      const n = await pickSheet('從哪裡付（不算這個月預算）', ['錢筒','投資'], S.from); S.from = n;
+    } else {
+      S.from = f.dataset.from;
+      if (S.tab === 'income' && !S.to) S.to = S.from === '兼職' ? '遠東' : S.from === '租屋補助' ? '郵局' : S.from === '股利' ? '永豐' : '台銀';
+    }
+    return render();
+  }
+  const t = e.target.closest('[data-to]');
+  if (t){ S.to = t.dataset.to; if (S.tab === 'spend') S.from = S.to === '房租' ? '房租專款' : (S.from === '房租專款' ? '台銀' : S.from); return render(); }
+  const p = e.target.closest('[data-pick]');
+  if (p){
+    const which = p.dataset.pick;
+    const types = S.tab === 'income' ? ['日常','投資','錢筒'] : ['日常','投資','持股','錢筒'];
+    const n = await pickSheet(which === 'from' ? '從' : S.tab === 'income' ? '進到' : '到', types, S[which]);
+    S[which] = n; render();
+  }
+};
+$('btnMore').onclick = moreSheet;
+$('btnRecent').onclick = () => { S.sure = null; recentSheet(); };
+$('editcancel').onclick = () => { S.tab = 'spend'; reset(); render(); };
+$('save').onclick = save;
+$('undo').onclick = async () => {
+  const a = S.lastAdded; if (!a) return;
+  S.lastAdded = null; $('toast').className = 'toast';
+  try { S.st = await api('delete', a); toast('已復原'); render(); } catch (err) { toast(err.message, { err: true }); }
+};
+
+// ---------- start ----------
+function setup(){
+  document.body.innerHTML = `<div class="setup"><h2>記帳</h2><p>第一次使用，請貼上金鑰</p>
+    <label class="in"><input id="kIn" type="text" autocomplete="off"></label>
+    <div class="btns" style="grid-template-columns:1fr"><button class="yes" id="kOk">開始</button></div></div>`;
+  $('kOk').onclick = () => { const v = $('kIn').value.trim(); if (!v) return;
+    try { localStorage.setItem('k', v); } catch (_) {} location.hash = 'k=' + encodeURIComponent(v); location.reload(); };
+}
+
+(async () => {
+  if (!KEY) return setup();
+  try { const c = JSON.parse(localStorage.getItem('st') || 'null'); if (c) { S.st = c; S.date = c.today; reset(); render(); } } catch (_) {}
+  try {
+    const fresh = await api('state');
+    const keep = S.st && (S.amount || S.to); S.st = fresh;
+    if (!keep) { S.date = fresh.today; reset(); } else if (!S.date) S.date = fresh.today;
+    render();
+  } catch (err) {
+    if (/金鑰/.test(err.message)) { try { localStorage.removeItem('k'); } catch (_) {} return setup(); }
+    if (!S.st) $('spent').textContent = '讀不到試算表：' + err.message; else toast('連不上，先顯示上次的資料', { err: true });
+  }
+})();
+</script>
+</body>
+</html>
