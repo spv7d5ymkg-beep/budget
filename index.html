@@ -159,7 +159,7 @@ const DEF_ICON = { '日常':'1f3e6', '投資':'1f4b9', '持股':'1f4c8', '錢筒
 const PALETTE = ['1f3e6','1f4ee','1f4b3','1f4b5','1f4b9','1f4c8','1f30e','1f916','1f4b0','1f3af','1f381','2708',
                  '1f697','1f393','1f4bb','1f4f1','1f3ae','1f3e0','1f6df','1f9e7','1f487','1f4da','1f436','1f331'];
 
-const S = { tab:'spend', amount:'', to:null, from:'台銀', item:'', date:'', refund:false,
+const S = { tab:'spend', amount:'', to:null, from:'台銀', item:'', note:'', date:'', refund:false,
   st:null, busy:false, editing:null, lastAdded:null, sure:null };
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('en-US');
@@ -210,8 +210,8 @@ function render(){
   const neg = S.tab === 'spend' && S.refund;
   $('amt').className = 'amount' + (neg ? ' neg' : '');
   $('amt').innerHTML = `<small>NT$</small>${neg ? '−' : ''}${S.amount ? fmt(Number(S.amount)) : '0'}`;
-  const extra = [S.item, S.date === st.today ? '' : md(S.date), neg ? '退款' : ''].filter(Boolean).join('・');
-  $('btnMore').textContent = extra || '＋ 項目、日期';
+  const extra = [S.item, S.note, S.date === st.today ? '' : md(S.date), neg ? '退款' : ''].filter(Boolean).join('・');
+  $('btnMore').textContent = extra || '＋ 項目、備註、日期';
   $('btnMore').className = extra ? 'set' : '';
   $('metaLabel').textContent = S.tab === 'spend' && S.from && !isDaily(S.from) ? '不算這個月預算' : '';
 
@@ -267,13 +267,14 @@ function pickSheet(title, types, current){
 }
 
 function moreSheet(){
-  openSheet(`<h3>項目、日期</h3>
+  openSheet(`<h3>項目、備註、日期（都可以留空）</h3>
     <label class="in"><span>項目</span><input id="fItem" type="text" placeholder="例：腿庫飯" value="${esc(S.item)}" autocomplete="off"></label>
+    <label class="in"><span>備註</span><input id="fNote" type="text" placeholder="例：幫同學代墊" value="${esc(S.note)}" autocomplete="off"></label>
     <label class="in"><span>日期</span><input id="fDate" type="date" value="${esc(S.date)}"></label>
     ${S.tab === 'spend' ? `<label class="check"><input id="fRefund" type="checkbox" ${S.refund ? 'checked' : ''}> 退款／別人還錢（記負數）</label>` : ''}
     <div class="btns"><button class="no" id="fNo">取消</button><button class="yes" id="fOk">好</button></div>`);
   $('fNo').onclick = closeSheet;
-  $('fOk').onclick = () => { S.item = $('fItem').value.trim(); S.date = $('fDate').value || S.st.today;
+  $('fOk').onclick = () => { S.item = $('fItem').value.trim(); S.note = $('fNote').value.trim(); S.date = $('fDate').value || S.st.today;
     if ($('fRefund')) S.refund = $('fRefund').checked; closeSheet(); render(); };
 }
 
@@ -281,7 +282,7 @@ function recentSheet(){
   const rows = S.st.recent.map(r => {
     const name = isDaily(r.from) || info(r.from).type === '收入' ? `${short(r.to)}` : `${short(r.from)} → ${short(r.to)}`;
     return `<li><span class="row" data-open="${r.row}"><span class="d">${esc(r.date)}</span>
-      <span class="w">${ic(info(r.from).type === '收入' ? r.from : r.to)} ${esc(info(r.from).type === '收入' ? r.from : name)}${r.item ? ` <i>${esc(r.item)}</i>` : ''}</span>
+      <span class="w">${ic(info(r.from).type === '收入' ? r.from : r.to)} ${esc(info(r.from).type === '收入' ? r.from : name)}${r.item || r.note ? ` <i>${esc([r.item, r.note].filter(Boolean).join('・'))}</i>` : ''}</span>
       <span class="a">${fmt(r.amount)}</span></span>
       <button class="x${S.sure === r.row ? ' sure' : ''}" data-del="${r.row}">${S.sure === r.row ? '刪除' : '✕'}</button></li>`;
   }).join('');
@@ -332,7 +333,7 @@ function addSheet(type){
 
 function confirmSheet(e, why){
   const what = S.tab === 'spend' ? `${short(e.to)} ${fmt(e.amount)}` : S.tab === 'income' ? `${e.from} +${fmt(e.amount)}` : `${fmt(e.amount)}`;
-  const sub = [S.tab === 'income' ? `進到 ${short(e.to)}` : `${short(e.from)} → ${short(e.to)}`, md(e.date), e.item].filter(Boolean).join('・');
+  const sub = [S.tab === 'income' ? `進到 ${short(e.to)}` : `${short(e.from)} → ${short(e.to)}`, md(e.date), e.item, e.note].filter(Boolean).join('・');
   openSheet(`<h3>${S.editing ? '確認修改' : '確認一下'}</h3><div class="what">${esc(what)}</div><div class="sub">${esc(sub)}</div>
     ${why.length ? `<ul class="why">${why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
     <div class="btns"><button class="no" id="cNo">改一下</button><button class="yes" id="cYes">確認</button></div>`);
@@ -341,7 +342,7 @@ function confirmSheet(e, why){
 
 // ---------- logic ----------
 function reset(){
-  S.amount = ''; S.item = ''; S.refund = false; S.editing = null; S.date = S.st.today; S.to = null;
+  S.amount = ''; S.item = ''; S.note = ''; S.refund = false; S.editing = null; S.date = S.st.today; S.to = null;
   S.from = S.tab === 'spend' || S.tab === 'move' ? '台銀' : null;
 }
 function setTab(t){ if (S.editing && t !== S.tab) S.editing = null; S.tab = t; reset(); render(); }
@@ -350,11 +351,11 @@ function startEdit(r){
   const ft = info(r.from).type, tt = info(r.to).type;
   S.tab = ft === '收入' ? 'income' : (tt === '需要' || tt === '想要') ? 'spend' : 'move';
   S.editing = r; S.from = r.from; S.to = r.to; S.amount = String(Math.abs(r.amount));
-  S.refund = r.amount < 0; S.item = r.item || ''; S.date = r.iso || S.st.today;
+  S.refund = r.amount < 0; S.item = r.item || ''; S.note = r.note || ''; S.date = r.iso || S.st.today;
   render();
 }
 
-function entry(){ return { date: S.date, from: S.from, to: S.to, item: S.item,
+function entry(){ return { date: S.date, from: S.from, to: S.to, item: S.item, note: S.note,
   amount: (S.tab === 'spend' && S.refund ? -1 : 1) * Number(S.amount) }; }
 
 function risks(e){
