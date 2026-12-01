@@ -104,9 +104,10 @@
   label.in{display:block;margin-bottom:10px}
   label.in span{display:block;font-size:12px;color:var(--muted);margin-bottom:4px}
   label.in input{display:block;width:100%;min-width:0;max-width:100%;border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px;font-size:16px}
-  /* iOS Safari gives date/month inputs a fixed native width that ignores width:100% */
-  label.in input[type=date],label.in input[type=month]{-webkit-appearance:none;appearance:none;min-height:48px;text-align:left}
-  label.in input::-webkit-date-and-time-value{text-align:left;margin:0}
+  /* iOS Safari sizes date/month inputs natively and ignores width:100%, so the real input sits invisibly on top of a normal box */
+  label.in .dbox{position:relative;display:block;width:100%;margin:0;color:var(--ink);border:1px solid var(--line);background:var(--card);border-radius:12px;padding:12px;font-size:16px;min-height:48px;overflow:hidden}
+  .dbox b{font-weight:400} .dbox b.ph{color:var(--muted)}
+  label.in .dbox input{position:absolute;inset:0;width:100%;height:100%;min-width:0;opacity:0;margin:0;padding:0;border:0;-webkit-appearance:none;appearance:none}
   .sheet .box{overflow-x:hidden}
   .check{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--muted)}
   .icons{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:10px}
@@ -270,11 +271,28 @@ function pickSheet(title, types, current){
   });
 }
 
+function dshow(type, v){
+  if (!v) return '';
+  const [y, m, d] = v.split('-');
+  if (type === 'month') return `${y} 年 ${Number(m)} 月`;
+  const w = '日一二三四五六'[new Date(Number(y), Number(m) - 1, Number(d)).getDay()];
+  return `${y}/${m}/${d}（${w}）`;
+}
+function dbox(id, type, v, ph){
+  const t = dshow(type, v);
+  return `<span class="dbox"><b class="${t ? '' : 'ph'}" id="${id}T">${esc(t || ph)}</b><input id="${id}" type="${type}" value="${esc(v)}" data-ph="${esc(ph)}"></span>`;
+}
+document.addEventListener('input', e => {
+  const i = e.target; if (!i.closest || !i.closest('.dbox')) return;
+  const t = dshow(i.type, i.value), b = $(i.id + 'T');
+  b.textContent = t || i.dataset.ph; b.className = t ? '' : 'ph';
+});
+
 function moreSheet(){
   openSheet(`<h3>項目、備註、日期（都可以留空）</h3>
     <label class="in"><span>項目</span><input id="fItem" type="text" placeholder="例：腿庫飯" value="${esc(S.item)}" autocomplete="off"></label>
     <label class="in"><span>備註</span><input id="fNote" type="text" placeholder="例：幫同學代墊" value="${esc(S.note)}" autocomplete="off"></label>
-    <label class="in"><span>日期</span><input id="fDate" type="date" value="${esc(S.date)}"></label>
+    <label class="in"><span>日期</span>${dbox('fDate', 'date', S.date, '今天')}</label>
     ${S.tab === 'spend' ? `<label class="check"><input id="fRefund" type="checkbox" ${S.refund ? 'checked' : ''}> 退款／別人還錢（記負數）</label>` : ''}
     <div class="btns"><button class="no" id="fNo">取消</button><button class="yes" id="fOk">好</button></div>`);
   $('fNo').onclick = closeSheet;
@@ -315,7 +333,7 @@ function addSheet(type){
       <span class="sub">圖示</span>
       <div class="icons">${PALETTE.map(c => `<button data-i="${c}" class="${c === icon ? 'on' : ''}">${img(c)}</button>`).join('')}</div>
       ${type === '錢筒' ? `<label class="in"><span>目標金額（可留空）</span><input id="aTarget" type="number" inputmode="numeric"></label>
-        <label class="in"><span>預計用到的月份（可留空）</span><input id="aMonth" type="month"></label>` : ''}
+        <label class="in"><span>預計用到的月份（可留空）</span>${dbox('aMonth', 'month', '', '不設定')}</label>` : ''}
       <div class="btns"><button class="no" id="aNo">取消</button><button class="yes" id="aOk">新增</button></div>`);
   };
   draw();
