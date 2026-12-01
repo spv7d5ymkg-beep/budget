@@ -74,6 +74,7 @@
   .pad button:active{background:var(--line)}
   .save{margin-top:6px;height:52px;border:0;border-radius:14px;background:var(--ink);color:var(--bg);font-size:17px;font-weight:700;width:100%}
   .save:disabled{opacity:.25}
+  .save.next{background:var(--card);color:var(--ink);border:1.5px solid var(--line)}
 
   .assets{margin:2px 0 12px}
   .assets .tot{display:flex;align-items:baseline;justify-content:space-between;gap:8px}
@@ -267,8 +268,10 @@ function render(){
   $('body').innerHTML = h;
 
   const ready = Number(S.amount) > 0 && S.from && S.to && S.from !== S.to;
-  $('save').disabled = !ready || S.busy;
-  $('save').textContent = S.busy ? '記錄中…' : S.editing ? '儲存修改' : '記下';
+  // while the numpad is up the big button only closes it; it turns into 記下 afterwards
+  $('save').className = 'save' + (padOpen ? ' next' : '');
+  $('save').disabled = padOpen ? !Number(S.amount) : (!ready || S.busy);
+  $('save').textContent = padOpen ? '完成' : S.busy ? '記錄中…' : S.editing ? '儲存修改' : '記下';
 }
 
 // order matches the API's history.v: 日常, 錢筒, 投資, 持股
@@ -474,7 +477,7 @@ function overNote(e){
 }
 
 async function save(){
-  if ($('save').disabled) return;
+  if ($('save').disabled || Date.now() < (S.lockUntil || 0)) return;
   const e = entry(), why = risks(e);
   if ((why.length || S.editing) && !(await confirmSheet(e, why))) return;
   S.busy = true; render();
@@ -497,6 +500,7 @@ async function save(){
 $('tabs').onclick = e => { const b = e.target.closest('[data-t]'); if (b) setTab(b.dataset.t); };
 $('pad').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
+  S.pad = true;
   if (b.dataset.k === 'del') S.amount = S.amount.slice(0, -1);
   else if (b.dataset.k === 'clr') S.amount = '';
   else if (S.amount.length < 6) S.amount = (S.amount + b.textContent).replace(/^0+/, '');
@@ -510,19 +514,19 @@ $('body').onclick = async e => {
   const f = e.target.closest('[data-from]');
   if (f){
     if (f.dataset.from === '__other'){
-      S.pad = false;
+      if (Number(S.amount)) S.pad = false;
       const n = await pickSheet('從哪裡付（不算這個月預算）', ['錢筒','投資'], S.from); if (n) S.from = n;
     } else {
-      S.pad = false; S.from = f.dataset.from;
+      if (Number(S.amount)) S.pad = false; S.from = f.dataset.from;
       if (S.tab === 'income' && !S.to) S.to = S.from === '兼職' ? '遠東' : S.from === '租屋補助' ? '郵局' : S.from === '股利' ? '永豐' : '台銀';
     }
     return render();
   }
   const t = e.target.closest('[data-to]');
-  if (t){ S.pad = false; S.to = t.dataset.to; if (S.tab === 'spend') S.from = S.to === '房租' ? '房租專款' : (S.from === '房租專款' ? '台銀' : S.from); return render(); }
+  if (t){ if (Number(S.amount)) S.pad = false; S.to = t.dataset.to; if (S.tab === 'spend') S.from = S.to === '房租' ? '房租專款' : (S.from === '房租專款' ? '台銀' : S.from); return render(); }
   const p = e.target.closest('[data-pick]');
   if (p){
-    const which = p.dataset.pick; S.pad = false;
+    const which = p.dataset.pick; if (Number(S.amount)) S.pad = false;
     const types = S.tab === 'income' ? ['日常','投資','錢筒'] : ['日常','投資','持股','錢筒'];
     const n = await pickSheet(which === 'from' ? '從' : S.tab === 'income' ? '進到' : '到', types, S[which]);
     if (n) S[which] = n; render();
@@ -532,7 +536,14 @@ $('amt').onclick = () => { S.pad = !(S.pad || !Number(S.amount)); render(); };
 $('btnMore').onclick = moreSheet;
 $('btnRecent').onclick = () => { S.sure = null; recentSheet(); };
 $('editcancel').onclick = () => { S.tab = 'spend'; reset(); render(); };
-$('save').onclick = save;
+$('save').onclick = () => {
+  if ($('save').classList.contains('next')){
+    // close the numpad; ignore a quick second tap so it can't turn into 記下
+    if (!Number(S.amount)) return;
+    S.pad = false; S.lockUntil = Date.now() + 700; return render();
+  }
+  save();
+};
 $('undo').onclick = async () => {
   const a = S.lastAdded; if (!a) return;
   S.lastAdded = null; $('toast').className = 'toast';
