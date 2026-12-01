@@ -21,8 +21,8 @@
   button,input{touch-action:manipulation;font:inherit;color:inherit}
   html,body{margin:0;height:100%;background:var(--bg);color:var(--ink);overscroll-behavior:none;
     font:16px/1.4 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif}
-  body{display:flex;flex-direction:column;max-width:480px;margin:0 auto;
-    padding:calc(6px + env(safe-area-inset-top)) 16px calc(10px + env(safe-area-inset-bottom))}
+  body{display:flex;flex-direction:column;max-width:480px;margin:0 auto;position:fixed;top:0;bottom:0;left:0;right:0;height:auto;
+    padding:calc(6px + env(safe-area-inset-top)) 16px calc(6px + env(safe-area-inset-bottom))}
   img.e{width:18px;height:18px;vertical-align:-3px;flex:none}
 
   .tabs{display:grid;grid-template-columns:repeat(4,1fr);background:var(--line);border-radius:12px;padding:3px;gap:2px}
@@ -238,9 +238,7 @@ function render(){
   if (isAcct) { $('body').innerHTML = acctsHTML(); return; }
 
   const neg = S.tab === 'spend' && S.refund;
-  const padOpen = S.pad || !Number(S.amount);
-  $('pad').hidden = !padOpen;
-  $('amt').className = 'amount' + (neg ? ' neg' : '') + (padOpen ? ' typing' : '');
+  $('amt').className = 'amount' + (neg ? ' neg' : '');
   $('amt').innerHTML = `<small>NT$</small>${neg ? '−' : ''}${S.amount ? fmt(Number(S.amount)) : '0'}`;
   const extra = [S.item, S.note, S.date === st.today ? '' : md(S.date), neg ? '退款' : ''].filter(Boolean).join('・');
   $('btnMore').textContent = extra || '＋ 項目、備註、日期';
@@ -269,9 +267,8 @@ function render(){
 
   const ready = Number(S.amount) > 0 && S.from && S.to && S.from !== S.to;
   // while the numpad is up the big button only closes it; it turns into 記下 afterwards
-  $('save').className = 'save' + (padOpen ? ' next' : '');
-  $('save').disabled = padOpen ? !Number(S.amount) : (!ready || S.busy);
-  $('save').textContent = padOpen ? '完成' : S.busy ? '記錄中…' : S.editing ? '儲存修改' : '記下';
+  $('save').disabled = !ready || S.busy;
+  $('save').textContent = S.busy ? '記錄中…' : S.editing ? '儲存修改' : '記下';
 }
 
 // order matches the API's history.v: 日常, 錢筒, 投資, 持股
@@ -532,18 +529,10 @@ $('body').onclick = async e => {
     if (n) S[which] = n; render();
   }
 };
-$('amt').onclick = () => { S.pad = !(S.pad || !Number(S.amount)); render(); };
 $('btnMore').onclick = moreSheet;
 $('btnRecent').onclick = () => { S.sure = null; recentSheet(); };
 $('editcancel').onclick = () => { S.tab = 'spend'; reset(); render(); };
-$('save').onclick = () => {
-  if ($('save').classList.contains('next')){
-    // close the numpad; ignore a quick second tap so it can't turn into 記下
-    if (!Number(S.amount)) return;
-    S.pad = false; S.lockUntil = Date.now() + 700; return render();
-  }
-  save();
-};
+$('save').onclick = save;
 $('undo').onclick = async () => {
   const a = S.lastAdded; if (!a) return;
   S.lastAdded = null; $('toast').className = 'toast';
