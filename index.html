@@ -38,6 +38,9 @@
   .amount{font-size:44px;font-weight:700;letter-spacing:-.03em;text-align:right;font-variant-numeric:tabular-nums;line-height:1;padding:4px 2px}
   .amount small{font-size:20px;font-weight:500;color:var(--muted);margin-right:6px;letter-spacing:0}
   .amount.neg{color:var(--warn)}
+  .amount.typing::after{content:'';display:inline-block;width:3px;height:.8em;margin-left:4px;vertical-align:-.05em;background:currentColor;animation:blink 1s steps(1) infinite}
+  @keyframes blink{50%{opacity:0}}
+  .cancel{display:block;width:100%;height:48px;margin-top:8px;border:0;border-radius:14px;background:var(--card);font-size:16px;font-weight:600}
   .meta{display:flex;justify-content:space-between;align-items:center;min-height:28px;font-size:14px;color:var(--muted);
     padding-bottom:4px;border-bottom:1px solid var(--line)}
   .meta button{border:0;background:transparent;color:var(--muted);padding:4px 0;max-width:70%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -165,7 +168,7 @@ const PALETTE = ['1f3e6','1f4ee','1f4b3','1f4b5','1f4b9','1f4c8','1f30e','1f916'
                  '1f697','1f393','1f4bb','1f4f1','1f3ae','1f3e0','1f6df','1f9e7','1f487','1f4da','1f436','1f331'];
 
 const S = { tab:'spend', amount:'', to:null, from:'台銀', item:'', note:'', date:'', refund:false,
-  st:null, busy:false, editing:null, lastAdded:null, sure:null };
+  st:null, busy:false, editing:null, lastAdded:null, sure:null, pad:true };
 const $ = id => document.getElementById(id);
 const fmt = n => Math.round(n).toLocaleString('en-US');
 const esc = s => String(s).replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
@@ -213,7 +216,9 @@ function render(){
   if (isAcct) { $('body').innerHTML = acctsHTML(); return; }
 
   const neg = S.tab === 'spend' && S.refund;
-  $('amt').className = 'amount' + (neg ? ' neg' : '');
+  const padOpen = S.pad || !Number(S.amount);
+  $('pad').hidden = !padOpen;
+  $('amt').className = 'amount' + (neg ? ' neg' : '') + (padOpen ? ' typing' : '');
   $('amt').innerHTML = `<small>NT$</small>${neg ? '−' : ''}${S.amount ? fmt(Number(S.amount)) : '0'}`;
   const extra = [S.item, S.note, S.date === st.today ? '' : md(S.date), neg ? '退款' : ''].filter(Boolean).join('・');
   $('btnMore').textContent = extra || '＋ 項目、備註、日期';
@@ -258,16 +263,20 @@ function acctsHTML(){
 }
 
 // ---------- sheets ----------
-function openSheet(html){ $('box').innerHTML = html; $('sheet').hidden = false; }
-function closeSheet(){ $('sheet').hidden = true; $('box').innerHTML = ''; $('box').onclick = null; }
-$('sheet').addEventListener('click', e => { if (e.target === $('sheet')) closeSheet(); });
+let onDismiss = null;
+function openSheet(html, dismiss){ $('box').innerHTML = html; $('sheet').hidden = false; onDismiss = dismiss || null; }
+function closeSheet(){ $('sheet').hidden = true; $('box').innerHTML = ''; $('box').onclick = null; onDismiss = null; }
+function dismissSheet(){ const f = onDismiss; closeSheet(); if (f) f(); }
+$('sheet').addEventListener('click', e => { if (e.target === $('sheet')) dismissSheet(); });
 
 function pickSheet(title, types, current){
   return new Promise(res => {
     const groups = types.map(t => { const ns = namesOf(t); return ns.length ? `<div class="group"><h4>${GROUPS[t] || t}</h4><div class="chips">` +
       ns.map(n => `<button class="chip${current === n ? ' on' : ''}" data-p="${esc(n)}">${ic(n)}${esc(short(n))}</button>`).join('') + '</div></div>' : ''; }).join('');
-    openSheet(`<h3>${title}</h3>${groups}`);
-    $('box').onclick = e => { const b = e.target.closest('[data-p]'); if (!b) return; closeSheet(); res(b.dataset.p); };
+    openSheet(`<h3>${title}</h3>${groups}<button class="cancel" id="pNo">取消</button>`, () => res(null));
+    $('box').onclick = e => {
+      if (e.target.id === 'pNo') return dismissSheet();
+      const b = e.target.closest('[data-p]'); if (!b) return; closeSheet(); res(b.dataset.p); };
   });
 }
 
@@ -359,13 +368,13 @@ function confirmSheet(e, why){
   openSheet(`<h3>${S.editing ? '確認修改' : '確認一下'}</h3><div class="what">${esc(what)}</div><div class="sub">${esc(sub)}</div>
     ${why.length ? `<ul class="why">${why.map(w => `<li>${esc(w)}</li>`).join('')}</ul>` : ''}
     <div class="btns"><button class="no" id="cNo">改一下</button><button class="yes" id="cYes">確認</button></div>`);
-  return new Promise(res => { $('cNo').onclick = () => { closeSheet(); res(false); }; $('cYes').onclick = () => { closeSheet(); res(true); }; });
+  return new Promise(res => { onDismiss = () => res(false); $('cNo').onclick = () => { closeSheet(); res(false); }; $('cYes').onclick = () => { closeSheet(); res(true); }; });
 }
 
 // ---------- logic ----------
 function reset(){
   S.amount = ''; S.item = ''; S.note = ''; S.refund = false; S.editing = null; S.date = S.st.today; S.to = null;
-  S.from = S.tab === 'spend' || S.tab === 'move' ? '台銀' : null;
+  S.from = S.tab === 'spend' || S.tab === 'move' ? '台銀' : null; S.pad = true;
 }
 function setTab(t){ if (S.editing && t !== S.tab) S.editing = null; S.tab = t; reset(); render(); }
 
@@ -373,7 +382,7 @@ function startEdit(r){
   const ft = info(r.from).type, tt = info(r.to).type;
   S.tab = ft === '收入' ? 'income' : (tt === '需要' || tt === '想要') ? 'spend' : 'move';
   S.editing = r; S.from = r.from; S.to = r.to; S.amount = String(Math.abs(r.amount));
-  S.refund = r.amount < 0; S.item = r.item || ''; S.note = r.note || ''; S.date = r.iso || S.st.today;
+  S.refund = r.amount < 0; S.item = r.item || ''; S.note = r.note || ''; S.date = r.iso || S.st.today; S.pad = false;
   render();
 }
 
@@ -435,23 +444,25 @@ $('body').onclick = async e => {
   const f = e.target.closest('[data-from]');
   if (f){
     if (f.dataset.from === '__other'){
-      const n = await pickSheet('從哪裡付（不算這個月預算）', ['錢筒','投資'], S.from); S.from = n;
+      S.pad = false;
+      const n = await pickSheet('從哪裡付（不算這個月預算）', ['錢筒','投資'], S.from); if (n) S.from = n;
     } else {
-      S.from = f.dataset.from;
+      S.pad = false; S.from = f.dataset.from;
       if (S.tab === 'income' && !S.to) S.to = S.from === '兼職' ? '遠東' : S.from === '租屋補助' ? '郵局' : S.from === '股利' ? '永豐' : '台銀';
     }
     return render();
   }
   const t = e.target.closest('[data-to]');
-  if (t){ S.to = t.dataset.to; if (S.tab === 'spend') S.from = S.to === '房租' ? '房租專款' : (S.from === '房租專款' ? '台銀' : S.from); return render(); }
+  if (t){ S.pad = false; S.to = t.dataset.to; if (S.tab === 'spend') S.from = S.to === '房租' ? '房租專款' : (S.from === '房租專款' ? '台銀' : S.from); return render(); }
   const p = e.target.closest('[data-pick]');
   if (p){
-    const which = p.dataset.pick;
+    const which = p.dataset.pick; S.pad = false;
     const types = S.tab === 'income' ? ['日常','投資','錢筒'] : ['日常','投資','持股','錢筒'];
     const n = await pickSheet(which === 'from' ? '從' : S.tab === 'income' ? '進到' : '到', types, S[which]);
-    S[which] = n; render();
+    if (n) S[which] = n; render();
   }
 };
+$('amt').onclick = () => { S.pad = !(S.pad || !Number(S.amount)); render(); };
 $('btnMore').onclick = moreSheet;
 $('btnRecent').onclick = () => { S.sure = null; recentSheet(); };
 $('editcancel').onclick = () => { S.tab = 'spend'; reset(); render(); };
