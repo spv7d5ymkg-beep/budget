@@ -134,6 +134,7 @@
   .dbox b{font-weight:400} .dbox b.ph{color:var(--muted)}
   label.in .dbox input{position:absolute;inset:0;width:100%;height:100%;min-width:0;opacity:0;margin:0;padding:0;border:0;-webkit-appearance:none;appearance:none}
   .sheet .box{overflow-x:hidden}
+  .list.scroll{max-height:calc(85vh - 150px);overflow:auto;-webkit-overflow-scrolling:touch}
   .check{display:flex;gap:8px;align-items:center;font-size:14px;color:var(--muted)}
   .icons{display:grid;grid-template-columns:repeat(6,1fr);gap:6px;margin-bottom:10px}
   .icons button{border:1.5px solid var(--line);background:var(--card);border-radius:12px;height:46px}
@@ -380,8 +381,10 @@ function recentSheet(){
       <span class="a">${fmt(r.amount)}</span></span>
       <button class="x${S.sure === r.row ? ' sure' : ''}" data-del="${r.row}">${S.sure === r.row ? '刪除' : '✕'}</button></li>`;
   }).join('');
-  openSheet(`<h3>最近記的（點一筆可以修改）</h3><ul class="list">${rows || '<li><span></span><span class="w"><i>還沒有紀錄</i></span></li>'}</ul>`);
+  openSheet(`<h3>最近記的（點一筆可以修改）</h3><ul class="list scroll">${rows || '<li><span></span><span class="w"><i>還沒有紀錄</i></span></li>'}</ul>` +
+    `<button class="cancel" id="rClose">關閉</button>`, () => { S.sure = null; });
   $('box').onclick = async e => {
+    if (e.target.id === 'rClose'){ S.sure = null; return closeSheet(); }
     const x = e.target.closest('[data-del]');
     if (x){
       const row = Number(x.dataset.del);
